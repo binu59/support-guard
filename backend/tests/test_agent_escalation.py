@@ -97,6 +97,31 @@ def test_policy_supported_turn_can_resolve(tool_ctx: ToolContext) -> None:
     assert turn.confidence == 0.9
 
 
+def test_email_only_message_guides_customer_to_verification_form_without_llm(
+    tool_ctx: ToolContext,
+) -> None:
+    agent = SupportAgent(FakeGateway([]))
+
+    turn = agent.respond(tool_ctx, " bob@example.com ")
+
+    assert turn.outcome == "resolve"
+    assert turn.confidence == 1.0
+    assert "email and order number" in turn.answer
+
+
+def test_email_only_history_is_omitted_from_llm_context() -> None:
+    messages = SupportAgent._messages(
+        "Where is my order?",
+        [{"role": "user", "content": "bob@example.com"}],
+        [],
+    )
+
+    assert messages[-2] == {
+        "role": "user",
+        "content": "[email omitted; use the verification form]",
+    }
+
+
 def test_mandatory_escalation_builds_handoff_from_db_and_logs(
     tool_ctx: ToolContext,
 ) -> None:

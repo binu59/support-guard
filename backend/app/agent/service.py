@@ -34,6 +34,7 @@ _TOOL_DESCRIPTIONS = {
 }
 _ORDER_ACTIONS = {"lookup_order", "check_return_eligibility", "change_shipping_address"}
 _ORDER_NUMBER = re.compile(r"\bSG-\d+\b", re.I)
+_EMAIL_ONLY = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 _SENSITIVE_VALUE = re.compile(r"\b(?:\d[ -]*?){13,19}\b")
 
 _SYSTEM_PROMPT = """You are SupportGuard, a customer-support assistant for a fictional store.
@@ -83,6 +84,16 @@ class SupportAgent:
         conversation = ctx.session.get(Conversation, ctx.conversation_id)
         if conversation is None:
             raise ValueError(f"Conversation {ctx.conversation_id} does not exist.")
+
+        if _EMAIL_ONLY.fullmatch(user_message.strip()):
+            return AgentTurn(
+                answer=(
+                    "Please enter your email and order number in the Verify your order "
+                    "form before asking about order details."
+                ),
+                outcome="resolve",
+                confidence=1.0,
+            )
 
         rule_signal = detect_escalation(user_message)
         sources: list[dict[str, Any]] = []
@@ -274,6 +285,8 @@ class SupportAgent:
             role = entry.get("role")
             content = entry.get("content")
             if role in {"user", "assistant"} and isinstance(content, str):
+                if role == "user" and _EMAIL_ONLY.fullmatch(content.strip()):
+                    content = "[email omitted; use the verification form]"
                 messages.append({"role": role, "content": content[:4000]})
         messages.append(
             {
