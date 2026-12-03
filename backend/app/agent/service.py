@@ -138,6 +138,9 @@ class SupportAgent:
             history,
             sources,
             verification_state="verified" if conversation.verified else "unverified",
+            verified_order_number=(
+                conversation.verified_order_number if conversation.verified else None
+            ),
         )
         if not self._run_tool_loop(ctx, messages):
             draft = self._draft_without_tools(user_message, history, "tool_loop_limit")
@@ -196,6 +199,16 @@ class SupportAgent:
                     arguments = {}
                 if not isinstance(arguments, dict):
                     arguments = {}
+                if name in _ORDER_ACTIONS and not str(
+                    arguments.get("order_number", "")
+                ).strip():
+                    conversation = ctx.session.get(Conversation, ctx.conversation_id)
+                    if (
+                        conversation is not None
+                        and conversation.verified
+                        and conversation.verified_order_number
+                    ):
+                        arguments["order_number"] = conversation.verified_order_number
                 result = run_tool(ctx, name, arguments)
                 messages.append(
                     {
@@ -273,12 +286,21 @@ class SupportAgent:
         history: Sequence[dict[str, str]],
         sources: list[dict[str, Any]],
         verification_state: str = "unknown",
+        verified_order_number: str | None = None,
     ) -> list[dict[str, Any]]:
+        verification_context = (
+            f"Deterministic customer verification state: {verification_state}."
+        )
+        if verification_state == "verified" and verified_order_number:
+            verification_context += (
+                f" Verified order number: {verified_order_number}. Use it by default "
+                "for order-related actions; do not ask the customer to repeat it."
+            )
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": _SYSTEM_PROMPT},
             {
                 "role": "system",
-                "content": f"Deterministic customer verification state: {verification_state}.",
+                "content": verification_context,
             },
         ]
         for entry in history[-12:]:

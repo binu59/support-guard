@@ -3,8 +3,9 @@ from types import SimpleNamespace
 
 from app.agent.escalation import detect_escalation, is_small_talk
 from app.agent.service import SupportAgent, _actions_taken, _actions_not_taken
-from app.db.models import ToolCallLog, utcnow
+from app.db.models import Conversation, ToolCallLog, utcnow
 from app.tools.context import ToolContext
+from app.tools.registry import run_tool
 
 
 def test_refund_and_injection_messages_escalate() -> None:
@@ -120,6 +121,66 @@ def test_email_only_history_is_omitted_from_llm_context() -> None:
         "role": "user",
         "content": "[email omitted; use the verification form]",
     }
+
+
+def test_verified_order_is_used_when_return_tool_omits_order_number(
+    tool_ctx: ToolContext,
+) -> None:
+    run_tool(
+        tool_ctx,
+        "verify_identity",
+        {"email": "alice@example.com", "order_number": "SG-1002"},
+    )
+    tool_call = SimpleNamespace(
+        id="return-check",
+        function=SimpleNamespace(name="check_return_eligibility", arguments="{}"),
+    )
+
+    class ToolCallMessage:
+        tool_calls = [tool_call]
+        content = None
+
+        def model_dump(self, exclude_none=True):
+            return {"role": "assistant", "tool_calls": []}
+
+    class FinalMessage:
+        content = "Return eligibility checked."
+        tool_calls = None
+
+    class ToolGateway:
+        def __init__(self):
+            self.messages = iter([ToolCallMessage(), FinalMessage()])
+
+        def complete(self, **kwargs):
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=next(self.messages))]
+            )
+
+    agent = SupportAgent(ToolGateway())
+    assert agent._run_tool_loop(tool_ctx, [])
+
+    conversation = tool_ctx.session.get(Conversation, tool_ctx.conversation_id)
+    assert conversation is not None
+    assert conversation.verified_order_number == "SG-1002"
+    logs = tool_ctx.session.query(ToolCallLog).filter_by(
+        conversation_id=tool_ctx.conversation_id,
+        tool_name="check_return_eligibility",
+    )
+    return_log = logs.one()
+    assert return_log.arguments["order_number"] == "SG-1002"
+    assert return_log.result["eligible"] is True
+
+
+def test_verified_order_is_in_agent_context() -> None:
+    messages = SupportAgent._messages(
+        "Can I return this?",
+        [],
+        [],
+        verification_state="verified",
+        verified_order_number="SG-1002",
+    )
+
+    assert "Verified order number: SG-1002" in messages[1]["content"]
 
 
 def test_mandatory_escalation_builds_handoff_from_db_and_logs(
