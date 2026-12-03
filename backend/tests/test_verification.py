@@ -1,13 +1,13 @@
 from sqlalchemy import select
 
 from app.db.models import Conversation, ToolCallLog
-from app.tools import run_tool
 from app.tools.context import ToolContext
+from app.tools import run_verification
 from app.tools.verify import VERIFY_FAIL_MESSAGE
 
 
 def _verify(ctx: ToolContext, email: str, order_number: str) -> dict:
-    return run_tool(ctx, "verify_identity", {"email": email, "order_number": order_number})
+    return run_verification(ctx, {"email": email, "order_number": order_number})
 
 
 def test_matching_email_and_order_verifies(tool_ctx: ToolContext, seeded_session) -> None:

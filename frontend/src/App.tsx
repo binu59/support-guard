@@ -132,6 +132,12 @@ function CustomerChat() {
     setSending(true);
     try {
       const result = await supportApi.chat(conversationId, message);
+      if (result.needs_verification) {
+        setVerified(false);
+        setVerificationMessage(
+          "Please complete the Verify your order form before asking about order-specific details.",
+        );
+      }
       setMessages((current) => [
         ...current,
         { id: crypto.randomUUID(), role: "agent", content: result.answer },
@@ -220,6 +226,12 @@ function CustomerChat() {
           {verificationMessage && (
             <p className={verified ? "inline-feedback success" : "inline-feedback"} role="status">
               {verificationMessage}
+            </p>
+          )}
+          {!verified && (
+            <p className="verification-hint" role="note">
+              Verify here before asking about an order. Email addresses and order numbers
+              sent in chat cannot verify your identity.
             </p>
           )}
           {verified && <p className="verified-note"><span /> Identity verified for this conversation.</p>}

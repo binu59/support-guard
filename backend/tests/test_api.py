@@ -75,8 +75,8 @@ def test_create_and_verify_conversation(
         "/verify",
         json={
             "conversation_id": conversation_id,
-            "email": "alice@example.com",
-            "order_number": "SG-1001",
+            "email": "  ALICE@EXAMPLE.COM ",
+            "order_number": " sg 1001 ",
         },
     )
     assert response.status_code == 200

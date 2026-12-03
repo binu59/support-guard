@@ -145,6 +145,7 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
 .full-width { width: 100%; margin-top: 2px; }
 .inline-feedback { margin: 11px 0 0; color: var(--red); font-size: 10px; line-height: 1.5; }
 .inline-feedback.success { color: var(--green); }
+.verification-hint { margin: 12px 0 0; padding: 9px; border-radius: 7px; background: #fff8e9; color: #80621f; font-size: 9px; line-height: 1.5; }
 .verified-note { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; color: var(--green-dark); font-size: 10px; }
 .privacy-callout { display: flex; align-items: flex-start; gap: 8px; margin-top: 19px; padding: 11px; border: 1px solid #e5eee8; border-radius: 8px; background: #f7faf8; color: #849089; }
 .privacy-callout .icon { flex: 0 0 auto; color: #70927d; }

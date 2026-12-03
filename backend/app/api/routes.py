@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from functools import lru_cache
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -35,7 +36,7 @@ from app.db.models import (
 )
 from app.db.session import get_session
 from app.tools.context import ToolContext
-from app.tools.registry import run_tool
+from app.tools.registry import run_verification
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -72,9 +73,8 @@ def verify_customer(
     if conversation.status == ConversationStatus.ESCALATED.value:
         raise HTTPException(status_code=409, detail="This conversation is with a human reviewer.")
 
-    result = run_tool(
+    result = run_verification(
         ToolContext(session=db, conversation_id=conversation.id),
-        "verify_identity",
         {"email": request.email, "order_number": request.order_number},
     )
     db.commit()
@@ -88,6 +88,7 @@ def chat(
     agent: SupportAgent = Depends(get_agent),
 ) -> ChatResponse:
     conversation = _load_conversation(db, request.conversation_id)
+    request_id = uuid4().hex
     if conversation.status == ConversationStatus.ESCALATED.value:
         raise HTTPException(status_code=409, detail="This conversation is with a human reviewer.")
 
@@ -114,14 +115,22 @@ def chat(
     )
     try:
         turn = agent.respond(
-            ToolContext(session=db, conversation_id=conversation.id),
+            ToolContext(
+                session=db,
+                conversation_id=conversation.id,
+                request_id=request_id,
+            ),
             request.message,
             history,
         )
         return _persist_agent_turn(db, conversation, turn)
     except Exception as exc:
         db.rollback()
-        logger.exception("Chat request failed for conversation %s", conversation.id)
+        logger.exception(
+            "Chat request failed for conversation %s (request_id=%s)",
+            conversation.id,
+            request_id,
+        )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The support agent could not complete this request. Please try again.",
@@ -254,6 +263,7 @@ def _persist_agent_turn(
         outcome=turn.outcome,
         confidence=turn.confidence,
         escalation_id=escalation_id,
+        needs_verification=turn.needs_verification,
     )
 
 

@@ -1,15 +1,27 @@
 from sqlalchemy import select
 
-from app.db.models import Order, ToolCallLog
+from app.db.models import Conversation, Order, ToolCallLog
 from app.tools import run_tool
 from app.tools.context import ToolContext
 from app.tools.permissions import GENERIC_ORDER_MISS, NEED_VERIFY
+from app.tools.registry import run_verification
+
+
+def test_agent_cannot_run_verification_tool_from_chat(tool_ctx: ToolContext) -> None:
+    result = run_tool(
+        tool_ctx,
+        "verify_identity",
+        {"email": "alice@example.com", "order_number": "SG-1001"},
+    )
+    conversation = tool_ctx.session.get(Conversation, tool_ctx.conversation_id)
+    assert result["error_code"] == "unknown_tool"
+    assert conversation is not None
+    assert conversation.verified is False
 
 
 def _verify_alice(ctx: ToolContext, order_number: str = "SG-1001") -> dict:
-    return run_tool(
+    return run_verification(
         ctx,
-        "verify_identity",
         {"email": "alice@example.com", "order_number": order_number},
     )
 
@@ -18,8 +30,22 @@ def test_lookup_requires_verification(tool_ctx: ToolContext) -> None:
     result = run_tool(tool_ctx, "lookup_order", {"order_number": "SG-1001"})
     assert result["ok"] is False
     assert result["allowed"] is False
+    assert result["status"] == "needs_verification"
     assert result["message"] == NEED_VERIFY
     assert "order" not in result
+
+
+def test_order_tools_return_structured_verification_error(tool_ctx: ToolContext) -> None:
+    for tool_name in (
+        "lookup_order",
+        "check_return_eligibility",
+        "change_shipping_address",
+        "list_customer_orders",
+    ):
+        result = run_tool(tool_ctx, tool_name, {})
+        assert result["ok"] is False
+        assert result["status"] == "needs_verification"
+        assert result["error_code"] == "needs_verification"
 
 
 def test_lookup_own_order_after_verify(tool_ctx: ToolContext) -> None:
@@ -97,9 +123,8 @@ def test_address_change_before_ship(tool_ctx: ToolContext, seeded_session) -> No
 
 
 def test_address_change_after_ship_does_not_write(tool_ctx: ToolContext, seeded_session) -> None:
-    run_tool(
+    run_verification(
         tool_ctx,
-        "verify_identity",
         {"email": "bob@example.com", "order_number": "SG-2001"},
     )
     before = seeded_session.scalar(select(Order).where(Order.order_number == "SG-2001"))

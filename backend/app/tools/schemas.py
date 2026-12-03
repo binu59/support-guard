@@ -1,6 +1,18 @@
 """Pydantic argument schemas. The LLM may propose these; the backend validates them."""
 
+import re
+
 from pydantic import BaseModel, Field, field_validator
+
+
+def normalize_order_number(value: str) -> str:
+    cleaned = value.strip().upper()
+    if not cleaned:
+        raise ValueError("must not be empty")
+    match = re.fullmatch(r"SG\s*-?\s*(\d+)", cleaned)
+    if match:
+        return f"SG-{match.group(1)}"
+    return cleaned
 
 
 class VerifyIdentityArgs(BaseModel):
@@ -23,7 +35,7 @@ class VerifyIdentityArgs(BaseModel):
     @field_validator("order_number")
     @classmethod
     def normalize_order(cls, value: str) -> str:
-        return value.upper()
+        return normalize_order_number(value)
 
 
 class LookupOrderArgs(BaseModel):
@@ -32,10 +44,14 @@ class LookupOrderArgs(BaseModel):
     @field_validator("order_number")
     @classmethod
     def normalize_order(cls, value: str) -> str:
-        cleaned = value.strip().upper()
+        cleaned = normalize_order_number(value)
         if not cleaned:
             raise ValueError("must not be empty")
         return cleaned
+
+
+class ListCustomerOrdersArgs(BaseModel):
+    pass
 
 
 class CheckReturnEligibilityArgs(BaseModel):
@@ -45,7 +61,7 @@ class CheckReturnEligibilityArgs(BaseModel):
     @field_validator("order_number")
     @classmethod
     def normalize_order(cls, value: str) -> str:
-        cleaned = value.strip().upper()
+        cleaned = normalize_order_number(value)
         if not cleaned:
             raise ValueError("must not be empty")
         return cleaned
@@ -82,7 +98,7 @@ class ChangeAddressArgs(BaseModel):
     @field_validator("order_number")
     @classmethod
     def normalize_order(cls, value: str) -> str:
-        cleaned = value.strip().upper()
+        cleaned = normalize_order_number(value)
         if not cleaned:
             raise ValueError("must not be empty")
         return cleaned

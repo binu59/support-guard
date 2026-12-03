@@ -13,6 +13,7 @@ class ToolContext:
     session: Session
     conversation_id: int
     now: datetime | None = None
+    request_id: str | None = None
 
     def as_of(self) -> datetime:
         return self.now or utcnow()

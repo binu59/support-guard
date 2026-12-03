@@ -36,9 +36,12 @@ flowchart LR
 ```
 
 The agent can request tools, but the backend validates arguments and enforces
-permissions independently. Identity verification is deterministic. Tool
-invocations are recorded in `tool_call_logs`; escalation handoff actions are
-derived from those logs rather than invented by the model.
+permissions independently. Identity verification is deterministic and happens
+only through the **Verify your order** form; chat never collects verification
+details. The conversation record is the source of truth for the verified
+customer and selected order. Tool invocations are recorded in `tool_call_logs`;
+escalation handoff actions are derived from those logs rather than invented by
+the model.
 
 ## Requirements
 

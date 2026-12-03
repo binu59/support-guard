@@ -52,3 +52,4 @@ class AgentTurn(BaseModel):
     outcome: Literal["resolve", "escalate"]
     confidence: float = Field(ge=0, le=1)
     handoff: HandoffSummary | None = None
+    needs_verification: bool = False

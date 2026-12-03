@@ -13,6 +13,7 @@ export type ChatResponse = {
   outcome: "resolve" | "escalate";
   confidence: number;
   escalation_id: number | null;
+  needs_verification: boolean;
 };
 
 export type HandoffAction = {

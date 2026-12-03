@@ -2,10 +2,10 @@ import json
 from types import SimpleNamespace
 
 from app.agent.escalation import detect_escalation, is_small_talk
-from app.agent.service import SupportAgent, _actions_taken, _actions_not_taken
+from app.agent.service import SupportAgent, _actions_taken, _actions_not_taken, _groq_tools
 from app.db.models import Conversation, ToolCallLog, utcnow
 from app.tools.context import ToolContext
-from app.tools.registry import run_tool
+from app.tools.registry import run_tool, run_verification
 
 
 def test_refund_and_injection_messages_escalate() -> None:
@@ -123,12 +123,19 @@ def test_email_only_history_is_omitted_from_llm_context() -> None:
     }
 
 
+def test_unverified_agent_has_no_identity_or_order_tools() -> None:
+    tool_names = {
+        tool["function"]["name"] for tool in _groq_tools(verified=False)
+    }
+
+    assert tool_names == {"search_policies"}
+
+
 def test_verified_order_is_used_when_return_tool_omits_order_number(
     tool_ctx: ToolContext,
 ) -> None:
-    run_tool(
+    run_verification(
         tool_ctx,
-        "verify_identity",
         {"email": "alice@example.com", "order_number": "SG-1002"},
     )
     tool_call = SimpleNamespace(
@@ -180,7 +187,7 @@ def test_verified_order_is_in_agent_context() -> None:
         verified_order_number="SG-1002",
     )
 
-    assert "Verified order number: SG-1002" in messages[1]["content"]
+    assert "Verified order: SG-1002" in messages[1]["content"]
 
 
 def test_mandatory_escalation_builds_handoff_from_db_and_logs(

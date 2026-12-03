@@ -2,7 +2,9 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.tools.schemas import normalize_order_number
 
 
 class ConversationResponse(BaseModel):
@@ -14,6 +16,19 @@ class VerifyRequest(BaseModel):
     conversation_id: int
     email: str = Field(min_length=1, max_length=255)
     order_number: str = Field(min_length=1, max_length=32)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not cleaned:
+            raise ValueError("must not be empty")
+        return cleaned
+
+    @field_validator("order_number")
+    @classmethod
+    def normalize_order(cls, value: str) -> str:
+        return normalize_order_number(value)
 
 
 class VerifyResponse(BaseModel):
@@ -32,6 +47,7 @@ class ChatResponse(BaseModel):
     outcome: Literal["resolve", "escalate"]
     confidence: float = Field(ge=0, le=1)
     escalation_id: int | None = None
+    needs_verification: bool = False
 
 
 class EscalationListItem(BaseModel):
